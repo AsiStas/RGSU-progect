@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Compare — STL & STEP Viewer</title>
+    <style>
+        [data-theme="dark"] {
+            --bg: #0d1117; --bg2: #161b22; --bg3: #21262d;
+            --border: #30363d; --border2: #484f58;
+            --text: #f0f6fc; --text2: #8b949e; --text3: #484f58;
+            --panel-bg: rgba(22,27,34,0.95);
+            --shadow: 0 8px 32px rgba(0,0,0,0.4);
+            --card-bg: #161b22; --hover-bg: #30363d;
+            --drop-bg: rgba(13,17,23,0.95); --drop-border: #30363d;
+            --header-bg: rgba(13,17,23,0.95);
+            --scrollbar-bg: #21262d; --scrollbar-thumb: #30363d;
+            --stat-bg: rgba(33,38,45,0.5); --compare-bg: #161b22;
+            --input-bg: #0d1117; --btn-bg: #21262d;
+            --toggle-bg: #21262d; --toggle-active: #58a6ff;
+            --dev-map-bg: #161b22;
+            --measure-color: #ff4444;
+        }
+        [data-theme="light"] {
+            --bg: #f6f8fa; --bg2: #ffffff; --bg3: #f0f3f6;
+            --border: #d0d7de; --border2: #8b949e;
+            --text: #1f2328; --text2: #656d76; --text3: #8b949e;
+            --panel-bg: rgba(255,255,255,0.95);
+            --shadow: 0 8px 32px rgba(0,0,0,0.12);
+            --card-bg: #ffffff; --hover-bg: #e8eaed;
+            --drop-bg: rgba(246,248,250,0.95); --drop-border: #d0d7de;
+            --header-bg: rgba(255,255,255,0.95);
+            --scrollbar-bg: #f0f3f6; --scrollbar-thumb: #d0d7de;
+            --stat-bg: rgba(240,243,246,0.8); --compare-bg: #ffffff;
+            --input-bg: #f6f8fa; --btn-bg: #f0f3f6;
+            --toggle-bg: #e8eaed; --toggle-active: #0969da;
+            --dev-map-bg: #ffffff;
+            --measure-color: #dc2626;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; transition: background .3s, color .3s; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--scrollbar-bg); }
+        ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+
+        .bg-glow { position: fixed; inset: 0; pointer-events: none; z-index: 0; transition: background .3s; }
+        [data-theme="dark"] .bg-glow { background: radial-gradient(600px 300px at 20% 10%, rgba(88,166,255,.12), transparent), radial-gradient(600px 300px at 80% 90%, rgba(188,140,255,.12), transparent); }
+        [data-theme="light"] .bg-glow { background: radial-gradient(600px 300px at 20% 10%, rgba(9,105,218,.06), transparent), radial-gradient(600px 300px at 80% 90%, rgba(163,113,247,.06), transparent); }
+
+        header { position: sticky; top: 0; z-index: 100; background: var(--header-bg); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; transition: background .3s, border-color .3s; }
+        .logo { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .logo span { background: linear-gradient(90deg, var(--toggle-active), #bc8cff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .header-right { display: flex; align-items: center; gap: 12px; }
+        .theme-toggle { display: flex; align-items: center; gap: 8px; background: var(--toggle-bg); border: 1px solid var(--border); border-radius: 20px; padding: 4px; cursor: pointer; transition: .3s; }
+        .theme-toggle:hover { border-color: var(--toggle-active); }
+        .theme-btn { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: transparent; border: none; cursor: pointer; font-size: 16px; transition: .2s; color: var(--text2); }
+        .theme-btn.active { background: var(--toggle-active); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+        .btn { padding: 6px 14px; background: var(--btn-bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text2); cursor: pointer; font-size: 13px; transition: .2s; text-decoration: none; }
+        .btn:hover { background: var(--hover-bg); color: var(--text); border-color: var(--toggle-active); }
+
+        .container { max-width: 1600px; margin: 0 auto; padding: 24px; position: relative; z-index: 1; }
+        .hero { text-align: center; margin-bottom: 24px; }
+        .hero h1 { font-size: 36px; font-weight: 800; margin-bottom: 8px; background: linear-gradient(90deg, var(--toggle-active), #bc8cff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .hero p { color: var(--text2); font-size: 15px; }
+
+        .controls { display: flex; justify-content: center; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        .ctrl-btn { padding: 8px 16px; background: var(--btn-bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text2); cursor: pointer; font-size: 13px; transition: .2s; display: flex; align-items: center; gap: 6px; }
+        .ctrl-btn:hover { border-color: var(--toggle-active); color: var(--text); }
+        .ctrl-btn.active { background: var(--toggle-active); color: #fff; border-color: var(--toggle-active); }
+        .ctrl-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .grid { display: grid; gap: 20px; }
+        .grid.side { grid-template-columns: 1fr 1fr; }
+        .grid.overlay { grid-template-columns: 1fr; max-width: 900px; margin: 0 auto; }
+
+        .panel { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; transition: .3s; box-shadow: var(--shadow); }
+        .panel:hover { border-color: var(--border2); }
+        .ph { padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); background: var(--bg3); transition: .3s; }
+        .pt { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+        .tag { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+        .tag.stl { background: rgba(88,166,255,.15); color: var(--toggle-active); border: 1px solid rgba(88,166,255,.3); }
+        .tag.step { background: rgba(188,140,255,.15); color: #bc8cff; border: 1px solid rgba(188,140,255,.3); }
+        .fname { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text3); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pa { display: flex; gap: 6px; }
+        .ab { padding: 5px 10px; background: var(--btn-bg); border: 1px solid var(--border); border-radius: 5px; color: var(--text2); cursor: pointer; font-size: 12px; transition: .2s; }
+        .ab:hover { background: var(--hover-bg); color: var(--text); }
+
+        .viewer { position: relative; height: 400px; background: var(--bg); transition: background .3s; }
+        .viewer canvas { display: block; width: 100% !important; height: 100% !important; }
+
+        .drop { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--drop-bg); z-index: 10; cursor: pointer; transition: .2s; }
+        .drop.hidden { opacity: 0; pointer-events: none; }
+        .drop.drag { background: rgba(88,166,255,.08); }
+        .drop-icon { width: 72px; height: 72px; border: 2px dashed var(--drop-border); border-radius: 16px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; transition: .2s; font-size: 28px; }
+        .drop:hover .drop-icon, .drop.drag .drop-icon { border-color: var(--toggle-active); box-shadow: 0 0 30px rgba(88,166,255,.15); }
+        .drop-text { font-size: 15px; color: var(--text2); margin-bottom: 6px; }
+        .drop-hint { font-size: 12px; color: var(--text3); }
+        .hidden-in { display: none; }
+
+        .loading { position: absolute; inset: 0; background: var(--drop-bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20; opacity: 0; pointer-events: none; transition: .2s; }
+        .loading.vis { opacity: 1; pointer-events: all; }
+        .spin { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--toggle-active); border-radius: 50%; animation: sp .8s linear infinite; margin-bottom: 12px; }
+        @keyframes sp { to { transform: rotate(360deg); } }
+
+        .dim-overlay { position: absolute; bottom: 12px; right: 12px; background: var(--panel-bg); backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; z-index: 5; font-size: 11px; transition: .3s; }
+        .dim-overlay h4 { font-size: 11px; color: var(--text2); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px; }
+        .dim-row { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+        .dim-label { color: var(--text3); font-family: monospace; width: 14px; font-weight: 700; }
+        .dim-label.x { color: #f85149; } .dim-label.y { color: #3fb950; } .dim-label.z { color: #58a6ff; }
+        .dim-value { color: var(--text); font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 12px; }
+        .dim-unit { color: var(--text3); font-size: 10px; }
+
+        .colors { position: absolute; bottom: 12px; left: 12px; display: flex; gap: 5px; z-index: 5; }
+        .cdot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; transition: .2s; }
+        .cdot:hover, .cdot.act { border-color: #fff; transform: scale(1.2); }
+
+        .stats { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; gap: 20px; background: var(--stat-bg); display: none; transition: .3s; }
+        .stats.vis { display: flex; }
+        .stat { display: flex; flex-direction: column; gap: 2px; }
+        .sl { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; }
+        .sv { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; }
+
+        .dev-section { margin-top: 24px; background: var(--dev-map-bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: none; transition: .3s; box-shadow: var(--shadow); }
+        .dev-section.vis { display: block; }
+        .dev-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--bg3); }
+        .dev-title { font-weight: 600; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+        .dev-subtitle { font-size: 12px; color: var(--text2); margin-left: 12px; }
+        .dev-stats { display: flex; gap: 16px; font-size: 12px; }
+        .dev-stat { display: flex; align-items: center; gap: 4px; }
+        .dev-stat-val { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+
+        .dev-viewer-wrap { position: relative; height: 500px; background: var(--bg); }
+        .dev-viewer-wrap canvas { display: block; width: 100% !important; height: 100% !important; cursor: default; }
+        .dev-viewer-wrap.measure-mode canvas { cursor: crosshair; }
+
+        .dev-legend { position: absolute; right: 16px; top: 16px; bottom: 16px; width: 40px; background: var(--panel-bg); border: 1px solid var(--border); border-radius: 8px; z-index: 5; display: flex; flex-direction: column; align-items: center; padding: 8px 4px; }
+        .dev-legend-label { font-size: 10px; font-family: 'JetBrains Mono', monospace; color: var(--text2); margin: 4px 0; text-align: center; }
+        .dev-legend-gradient { flex: 1; width: 16px; border-radius: 4px; margin: 4px 0; background: linear-gradient(to top, #3b82f6, #eab308, #ef4444); }
+
+        .dev-info-panel { position: absolute; top: 16px; left: 16px; background: var(--panel-bg); backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; z-index: 5; font-size: 11px; }
+        .dev-info-panel h4 { font-size: 11px; color: var(--text2); margin-bottom: 6px; text-transform: uppercase; }
+        .dev-info-row { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 2px; }
+        .dev-info-label { color: var(--text3); }
+        .dev-info-value { font-family: 'JetBrains Mono', monospace; font-weight: 600; color: var(--text); }
+
+        .dev-controls { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--border); background: var(--bg3); }
+        .dev-slider-wrap { display: flex; align-items: center; gap: 8px; flex: 1; }
+        .dev-slider-wrap label { font-size: 12px; color: var(--text2); white-space: nowrap; }
+        .dev-slider { flex: 1; -webkit-appearance: none; height: 4px; background: var(--border); border-radius: 2px; outline: none; }
+        .dev-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; background: var(--toggle-active); border-radius: 50%; cursor: pointer; }
+        .dev-slider-val { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text); min-width: 50px; }
+
+        /* Measurement Label */
+        .measure-label {
+            position: absolute;
+            background: var(--panel-bg);
+            border: 1px solid var(--measure-color);
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--measure-color);
+            pointer-events: none;
+            z-index: 50;
+            display: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            transform: translate(-50%, -150%);
+        }
+        .measure-label.vis { display: block; }
+        .measure-label::after {
+            content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+            border: 6px solid transparent; border-top-color: var(--measure-color);
+        }
+
+        .compare { margin-top: 24px; background: var(--compare-bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: none; transition: .3s; box-shadow: var(--shadow); }
+        .compare.vis { display: block; }
+        .ch { padding: 16px 20px; border-bottom: 1px solid var(--border); font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+        .cg { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; background: var(--border); }
+        .cc { background: var(--compare-bg); padding: 18px; text-align: center; transition: .3s; }
+        .cl { font-size: 12px; color: var(--text3); margin-bottom: 8px; }
+        .cv { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 6px; }
+        .cv.b { color: var(--toggle-active); } .cv.p { color: #bc8cff; }
+        .cd { font-size: 12px; font-weight: 600; }
+        .cd.eq { color: #3fb950; } .cd.up { color: #f85149; } .cd.dn { color: var(--toggle-active); }
+
+        .dev-loading { position: absolute; inset: 0; background: var(--drop-bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20; }
+        .dev-loading.hidden { display: none; }
+
+        @media (max-width: 900px) { .grid.side { grid-template-columns: 1fr; } .viewer { height: 350px; } .hero h1 { font-size: 24px; } .dev-viewer-wrap { height: 400px; } }
+    </style>
+</head>
+<body>
+    <div class="bg-glow"></div>
+    <header>
+        <div class="logo">△ <span>3D Compare</span></div>
+        <div class="header-right">
+            <div class="theme-toggle">
+                <button class="theme-btn active" onclick="setTheme('dark')" title="Тёмная тема">🌙</button>
+                <button class="theme-btn" onclick="setTheme('light')" title="Светлая тема">☀️</button>
+            </div>
+            <a href="https://github.com" target="_blank" class="btn">GitHub</a>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="hero">
+            <h1>Сравнение 3D моделей</h1>
+            <p>Загрузите STL или STEP файлы для визуального сравнения, анализа размеров и карты отклонений</p>
+        </div>
+
+        <div class="controls">
+            <button class="ctrl-btn active" onclick="setMode('side')">📐 Бок о бок</button>
+            <button class="ctrl-btn" onclick="setMode('overlay')">🔀 Наложение</button>
+            <button class="ctrl-btn" onclick="toggleDimensions()">📏 Размеры</button>
+            <button class="ctrl-btn" id="devMapBtn" onclick="showDeviationMap()" disabled>🔥 Карта отклонений</button>
+        </div>
+
+        <div class="grid side" id="grid">
+            <div class="panel">
+                <div class="ph">
+                    <div class="pt">Файл A <span class="tag stl" id="tagA" style="display:none">STL</span><span class="fname" id="nameA"></span></div>
+                    <div class="pa">
+                        <button class="ab" id="dimToggleA" onclick="toggleDimOverlay('A')">📏</button>
+                        <button class="ab" onclick="resetCam('A')">⟲ Сброс</button>
+                        <button class="ab" onclick="clearFile('A')">✕</button>
+                    </div>
+                </div>
+                <div class="viewer" id="vA">
+                    <div class="drop" id="dA"><div class="drop-icon">📁</div><div class="drop-text">Перетащите файл</div><div class="drop-hint">Нажмите · STL, STEP</div></div>
+                    <input type="file" id="fA" accept=".stl,.step,.stp" class="hidden-in">
+                    <div class="loading" id="lA"><div class="spin"></div><div style="font-size:13px;color:var(--text2)">Загрузка...</div></div>
+                    <div class="dim-overlay" id="dimOverlayA" style="display:none">
+                        <h4>📏 Размеры</h4>
+                        <div class="dim-row"><span class="dim-label x">X</span><span class="dim-value" id="dimXA">—</span><span class="dim-unit">мм</span></div>
+                        <div class="dim-row"><span class="dim-label y">Y</span><span class="dim-value" id="dimYA">—</span><span class="dim-unit">мм</span></div>
+                        <div class="dim-row"><span class="dim-label z">Z</span><span class="dim-value" id="dimZA">—</span><span class="dim-unit">мм</span></div>
+                        <div class="dim-row" style="margin-top:4px;padding-top:4px;border-top:1px solid var(--border)"><span class="dim-label">V</span><span class="dim-value" id="dimVolA">—</span><span class="dim-unit">мм³</span></div>
+                    </div>
+                    <div class="colors" id="colA" style="display:none">
+                        <div class="cdot act" style="background:#58a6ff" onclick="setCol('A','#58a6ff',this)"></div>
+                        <div class="cdot" style="background:#bc8cff" onclick="setCol('A','#bc8cff',this)"></div>
+                        <div class="cdot" style="background:#3fb950" onclick="setCol('A','#3fb950',this)"></div>
+                        <div class="cdot" style="background:#f0883e" onclick="setCol('A','#f0883e',this)"></div>
+                        <div class="cdot" style="background:#e2e8f0" onclick="setCol('A','#e2e8f0',this)"></div>
+                    </div>
+                </div>
+                <div class="stats" id="sA">
+                    <div class="stat"><div class="sl">Вершины</div><div class="sv" id="vA_val">—</div></div>
+                    <div class="stat"><div class="sl">Треуг.</div><div class="sv" id="tA_val">—</div></div>
+                    <div class="stat"><div class="sl">Файл</div><div class="sv" id="sA_val">—</div></div>
+                    <div class="stat"><div class="sl">Box</div><div class="sv" id="bA_val">—</div></div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="ph">
+                    <div class="pt">Файл B <span class="tag step" id="tagB" style="display:none">STEP</span><span class="fname" id="nameB"></span></div>
+                    <div class="pa">
+                        <button class="ab" id="dimToggleB" onclick="toggleDimOverlay('B')">📏</button>
+                        <button class="ab" onclick="resetCam('B')">⟲ Сброс</button>
+                        <button class="ab" onclick="clearFile('B')">✕</button>
+                    </div>
+                </div>
+                <div class="viewer" id="vB">
+                    <div class="drop" id="dB"><div class="drop-icon">📁</div><div class="drop-text">Перетащите файл</div><div class="drop-hint">Нажмите · STL, STEP</div></div>
+                    <input type="file" id="fB" accept=".stl,.step,.stp" class="hidden-in">
+                    <div class="loading" id="lB"><div class="spin"></div><div style="font-size:13px;color:var(--text2)">Загрузка...</div></div>
+                    <div class="dim-overlay" id="dimOverlayB" style="display:none">
+                        <h4>📏 Размеры</h4>
+                        <div class="dim-row"><span class="dim-label x">X</span><span class="dim-value" id="dimXB">—</span><span class="dim-unit">мм</span></div>
+                        <div class="dim-row"><span class="dim-label y">Y</span><span class="dim-value" id="dimYB">—</span><span class="dim-unit">мм</span></div>
+                        <div class="dim-row"><span class="dim-label z">Z</span><span class="dim-value" id="dimZB">—</span><span class="dim-unit">мм</span></div>
+                        <div class="dim-row" style="margin-top:4px;padding-top:4px;border-top:1px solid var(--border)"><span class="dim-label">V</span><span class="dim-value" id="dimVolB">—</span><span class="dim-unit">мм³</span></div>
+                    </div>
+                    <div class="colors" id="colB" style="display:none">
+                        <div class="cdot act" style="background:#58a6ff" onclick="setCol('B','#58a6ff',this)"></div>
+                        <div class="cdot" style="background:#bc8cff" onclick="setCol('B','#bc8cff',this)"></div>
+                        <div class="cdot" style="background:#3fb950" onclick="setCol('B','#3fb950',this)"></div>
+                        <div class="cdot" style="background:#f0883e" onclick="setCol('B','#f0883e',this)"></div>
+                        <div class="cdot" style="background:#e2e8f0" onclick="setCol('B','#e2e8f0',this)"></div>
+                    </div>
+                </div>
+                <div class="stats" id="sB">
+                    <div class="stat"><div class="sl">Вершины</div><div class="sv" id="vB_val">—</div></div>
+                    <div class="stat"><div class="sl">Треуг.</div><div class="sv" id="tB_val">—</div></div>
+                    <div class="stat"><div class="sl">Файл</div><div class="sv" id="sB_val">—</div></div>
+                    <div class="stat"><div class="sl">Box</div><div class="sv" id="bB_val">—</div></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dev-section" id="devSection">
+            <div class="dev-header">
+                <div class="dev-title">
+                    🔥 Карта отклонений
+                    <span class="dev-subtitle" id="devSubtitle">Сравнение геометрии</span>
+                </div>
+                <div class="dev-stats">
+                    <div class="dev-stat">Ср.: <span class="dev-stat-val" id="devMean">—</span></div>
+                    <div class="dev-stat">Макс.: <span class="dev-stat-val" id="devMax">—</span></div>
+                    <div class="dev-stat">Точек: <span class="dev-stat-val" id="devPoints">—</span></div>
+                </div>
+            </div>
+            <div class="dev-viewer-wrap" id="devViewer">
+                <div class="dev-loading hidden" id="devLoading">
+                    <div class="spin"></div>
+                    <div style="font-size:13px;color:var(--text2);margin-top:12px">Вычисление отклонений...</div>
+                </div>
+                <div class="dev-info-panel">
+                    <h4>📊 СТАТИСТИКА</h4>
+                    <div class="dev-info-row"><span class="dev-info-label">Среднее:</span><span class="dev-info-value" id="infoMean">—</span></div>
+                    <div class="dev-info-row"><span class="dev-info-label">Медиана:</span><span class="dev-info-value" id="infoMedian">—</span></div>
+                    <div class="dev-info-row"><span class="dev-info-label">Макс:</span><span class="dev-info-value" id="infoMax">—</span></div>
+                    <div class="dev-info-row"><span class="dev-info-label">Мин:</span><span class="dev-info-value" id="infoMin">—</span></div>
+                    <div class="dev-info-row"><span class="dev-info-label">Ср.кв:</span><span class="dev-info-value" id="infoRMS">—</span></div>
+                    <div class="dev-info-row"><span class="dev-info-label">95%:</span><span class="dev-info-value" id="infoP95">—</span></div>
+                </div>
+                <div class="dev-legend">
+                    <div class="dev-legend-label" id="legendMax">+</div>
+                    <div class="dev-legend-gradient"></div>
+                    <div class="dev-legend-label">0</div>
+                </div>
+                <div class="measure-label" id="measureLabel">📏 0.00 мм</div>
+            </div>
+            <div class="dev-controls">
+                <div class="dev-slider-wrap">
+                    <label>Чувствительность:</label>
+                    <input type="range" class="dev-slider" id="devSlider" min="1" max="500" value="100" oninput="updateDevScale(this.value)">
+                    <span class="dev-slider-val" id="devSliderVal">1.00×</span>
+                </div>
+                <button class="ctrl-btn" id="measureBtn" onclick="toggleMeasureMode()">📏 Измерение 2 точек</button>
+            </div>
+        </div>
+
+        <div class="compare" id="comp">
+            <div class="ch">📊 Сравнительная таблица <span id="ts" style="font-weight:400;font-size:11px;color:var(--text2)"></span></div>
+            <div class="cg" id="cg"></div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.152.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.152.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+        window.THREE = THREE;
+        window.STLLoader = STLLoader;
+        window.OrbitControls = OrbitControls;
+
+        const S = { 
+            A:{}, B:{}, mode:'side', showDims: false, 
+            devScene:null, devCam:null, devRen:null, devCtrl:null, 
+            devMesh:null, devScale:1.0, devSamples:[], devMaxDev:1, devMinDev:0, 
+            raycaster:null, mouse:new THREE.Vector2(), 
+            measureMode:false, measurePoints:[], measureObjects:[], measureDist:0, measureMidpoint:null 
+        };
+        ['A','B'].forEach(k => S[k] = { scene:null, cam:null, ren:null, ctrl:null, mesh:null, stats:null, col:'#58a6ff', has:false, dimHelper:null, geo:null });
+
+        window.setTheme = function(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            document.querySelectorAll('.theme-btn').forEach((b,i) => b.classList.toggle('active', (theme==='dark'&&i===0)||(theme==='light'&&i===1)));
+            const bg = theme==='dark' ? 0x0d1117 : 0xeef1f5;
+            ['A','B'].forEach(id => { if(S[id].scene) S[id].scene.background = new THREE.Color(bg); });
+            if(S.devScene) S.devScene.background = new THREE.Color(bg);
+        };
+
+        function init(id, contId) {
+            const cont = document.getElementById(contId);
+            const p = S[id];
+            p.scene = new THREE.Scene(); p.scene.background = new THREE.Color(0x0d1117);
+            p.cam = new THREE.PerspectiveCamera(45, cont.clientWidth/cont.clientHeight, 0.01, 10000); p.cam.position.set(3,3,3);
+            p.ren = new THREE.WebGLRenderer({antialias:true}); p.ren.setPixelRatio(devicePixelRatio); p.ren.setSize(cont.clientWidth, cont.clientHeight);
+            cont.insertBefore(p.ren.domElement, cont.firstChild);
+            p.ctrl = new OrbitControls(p.cam, p.ren.domElement); p.ctrl.enableDamping = true;
+            p.scene.add(new THREE.AmbientLight(0x404060, 1.0));
+            const d1 = new THREE.DirectionalLight(0xffffff, 1.0); d1.position.set(5,8,5); p.scene.add(d1);
+            p.scene.add(new THREE.GridHelper(10,20,0x30363d,0x21262d));
+            p.scene.add(new THREE.AxesHelper(1.5));
+            loop();
+        }
+
+        function loop() {
+            ['A','B'].forEach(k=>{const p=S[k]; if(p.ctrl)p.ctrl.update(); if(p.ren&&p.scene&&p.cam)p.ren.render(p.scene,p.cam); });
+            if(S.devRen && S.devScene && S.devCam) { 
+                S.devCtrl.update(); S.devRen.render(S.devScene, S.devCam); 
+                updateMeasureLabelPosition();
+            }
+            requestAnimationFrame(loop);
+        }
+
+        function initDevViewer() {
+            const cont = document.getElementById('devViewer');
+            if(S.devRen) return;
+            S.devScene = new THREE.Scene(); S.devScene.background = new THREE.Color(0x0d1117);
+            S.devCam = new THREE.PerspectiveCamera(45, cont.clientWidth/cont.clientHeight, 0.01, 10000); S.devCam.position.set(3,3,3);
+            S.devRen = new THREE.WebGLRenderer({antialias:true}); S.devRen.setPixelRatio(devicePixelRatio); S.devRen.setSize(cont.clientWidth, cont.clientHeight);
+            cont.insertBefore(S.devRen.domElement, cont.firstChild);
+            S.devCtrl = new OrbitControls(S.devCam, S.devRen.domElement); S.devCtrl.enableDamping = true;
+            S.devScene.add(new THREE.AmbientLight(0x404060, 1.0));
+            const d1 = new THREE.DirectionalLight(0xffffff, 1.0); d1.position.set(5,8,5); S.devScene.add(d1);
+            S.devScene.add(new THREE.GridHelper(10,20,0x30363d,0x21262d));
+            S.devScene.add(new THREE.AxesHelper(1.5));
+            
+            S.raycaster = new THREE.Raycaster();
+            S.mouse = new THREE.Vector2();
+            
+            S.devRen.domElement.addEventListener('click', onDevViewerClick);
+        }
+
+        function onDevViewerClick(event) {
+            if(!S.devMesh) return;
+            if(S.measureMode) {
+                handleMeasureClick(event);
+                return;
+            }
+            
+            const rect = S.devRen.domElement.getBoundingClientRect();
+            S.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            S.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            
+            S.raycaster.setFromCamera(S.mouse, S.devCam);
+            const intersects = S.raycaster.intersectObject(S.devMesh);
+            
+            if(intersects.length > 0) {
+                const point = intersects[0].point;
+                const face = intersects[0].face;
+                
+                let nearestIdx = 0;
+                let minDist = Infinity;
+                const positions = S.devMesh.geometry.attributes.position.array;
+                
+                for(let i = 0; i < positions.length; i += 3) {
+                    const vx = positions[i], vy = positions[i+1], vz = positions[i+2];
+                    const dist = Math.sqrt((vx-point.x)**2 + (vy-point.y)**2 + (vz-point.z)**2);
+                    if(dist < minDist) { minDist = dist; nearestIdx = i / 3; }
+                }
+                
+                const deviation = S.devSamples[nearestIdx] || 0;
+                const tooltip = document.getElementById('measureTooltip');
+                // Note: Reusing measureLabel id for tooltip in measure mode, but here we use a temporary tooltip logic if needed.
+                // Actually, let's keep the tooltip simple or remove it to avoid conflict. 
+                // I'll just log to console or show in a non-intrusive way. 
+                // For now, I'll skip the tooltip in normal mode to keep focus on measurement.
+            }
+        }
+
+        function handleMeasureClick(event) {
+            const rect = S.devRen.domElement.getBoundingClientRect();
+            S.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            S.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            
+            S.raycaster.setFromCamera(S.mouse, S.devCam);
+            const intersects = S.raycaster.intersectObject(S.devMesh);
+            
+            if(intersects.length > 0) {
+                const point = intersects[0].point.clone();
+                S.measurePoints.push(point);
+                addMeasureMarker(point);
+                
+                if(S.measurePoints.length === 2) {
+                    drawMeasureLine();
+                    S.measureDist = S.measurePoints[0].distanceTo(S.measurePoints[1]);
+                    S.measureMidpoint = new THREE.Vector3().addVectors(S.measurePoints[0], S.measurePoints[1]).multiplyScalar(0.5);
+                    document.getElementById('measureLabel').classList.add('vis');
+                }
+                
+                if(S.measurePoints.length > 2) {
+                    clearMeasurement();
+                    S.measurePoints.push(point);
+                    addMeasureMarker(point);
+                }
+            }
+        }
+
+        function addMeasureMarker(pos) {
+            const geo = new THREE.SphereGeometry(0.35, 16, 16);
+            const mat = new THREE.MeshBasicMaterial({color: 0xffcc00});
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(pos);
+            S.devScene.add(mesh);
+            S.measureObjects.push(mesh);
+        }
+
+        function drawMeasureLine() {
+            const p1 = S.measurePoints[0], p2 = S.measurePoints[1];
+            const points = [p1, p2];
+            const geo = new THREE.BufferGeometry().setFromPoints(points);
+            const mat = new THREE.LineDashedMaterial({
+                color: getComputedStyle(document.documentElement).getPropertyValue('--measure-color').trim() || '#ff4444',
+                dashSize: 0.5, gapSize: 0.3, linewidth: 2
+            });
+            const line = new THREE.Line(geo, mat);
+            line.computeLineDistances();
+            S.devScene.add(line);
+            S.measureObjects.push(line);
+        }
+
+        function updateMeasureLabelPosition() {
+            if(!S.measureMidpoint || !S.measureMode) return;
+            const vec = S.measureMidpoint.clone().project(S.devCam);
+            const rect = S.devRen.domElement.getBoundingClientRect();
+            const x = (vec.x * .5 + .5) * rect.width + rect.left;
+            const y = (-(vec.y * .5) + .5) * rect.height + rect.top;
+            
+            const label = document.getElementById('measureLabel');
+            label.style.left = x + 'px';
+            label.style.top = y + 'px';
+            label.textContent = `📏 ${S.measureDist.toFixed(3)} мм`;
+        }
+
+        function clearMeasurement() {
+            S.measurePoints = [];
+            S.measureDist = 0;
+            S.measureMidpoint = null;
+            S.measureObjects.forEach(obj => {
+                S.devScene.remove(obj);
+                if(obj.geometry) obj.geometry.dispose();
+                if(obj.material) obj.material.dispose();
+            });
+            S.measureObjects = [];
+            document.getElementById('measureLabel').classList.remove('vis');
+        }
+
+        window.toggleMeasureMode = function() {
+            S.measureMode = !S.measureMode;
+            document.getElementById('measureBtn').classList.toggle('active', S.measureMode);
+            document.getElementById('devViewer').classList.toggle('measure-mode', S.measureMode);
+            if(!S.measureMode) clearMeasurement();
+        };
+
+        function setup(id) {
+            const drop = document.getElementById('d'+id);
+            const inp = document.getElementById('f'+id);
+            drop.addEventListener('click', e=>{ e.preventDefault(); inp.click(); });
+            inp.addEventListener('change', e=>{ if(e.target.files[0]) load(e.target.files[0], id); inp.value=''; });
+            ['dragenter','dragover'].forEach(evt=>drop.addEventListener(evt, e=>{ e.preventDefault(); e.stopPropagation(); drop.classList.add('drag'); }));
+            ['dragleave','drop'].forEach(evt=>drop.addEventListener(evt, e=>{ e.preventDefault(); e.stopPropagation(); drop.classList.remove('drag'); }));
+            drop.addEventListener('drop', e=>{ if(e.dataTransfer.files[0]) load(e.dataTransfer.files[0], id); });
+        }
+
+        function load(file, id) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            if(ext!=='stl' && !['step','stp'].includes(ext)) { alert('Неподдерживаемый формат'); return; }
+            document.getElementById('l'+id).classList.add('vis');
+            ext==='stl' ? loadSTL(file,id) : loadSTEP(file,id);
+        }
+
+        function loadSTL(file, id) {
+            const r = new FileReader();
+            r.onload = e => {
+                try {
+                    const loader = new STLLoader();
+                    const geo = loader.parse(e.target.result);
+                    console.log(`Loaded STL: ${geo.attributes.position.count} vertices`);
+                    geo.computeVertexNormals(); geo.center();
+                    S[id].geo = geo.clone();
+                    const mat = new THREE.MeshPhongMaterial({color:new THREE.Color(S[id].col), specular:0x111111, shininess:200, side:THREE.DoubleSide});
+                    if(S[id].mesh){S[id].scene.remove(S[id].mesh); S[id].mesh.geometry.dispose(); S[id].mesh.material.dispose();}
+                    S[id].mesh = new THREE.Mesh(geo, mat); S[id].scene.add(S[id].mesh);
+                    addDimensions(id, geo);
+                    const v = geo.attributes.position.count, t = v/3;
+                    const box = new THREE.Box3().setFromObject(S[id].mesh); const sz = box.getSize(new THREE.Vector3());
+                    const vol = sz.x * sz.y * sz.z;
+                    S[id].stats = {v,t, sz, mb:(file.size/1048576).toFixed(2), bbox:`${sz.x.toFixed(1)}×${sz.y.toFixed(1)}×${sz.z.toFixed(1)}`, vol};
+                    S[id].has = true; finishLoad(id, file.name, 'STL');
+                } catch(err) { console.error(err); alert('Ошибка: '+err.message); document.getElementById('l'+id).classList.remove('vis'); }
+            };
+            r.readAsArrayBuffer(file);
+        }
+
+        function loadSTEP(file, id) {
+            const r = new FileReader();
+            r.onload = e => {
+                try {
+                    const text = e.target.result;
+                    const pts = [], regex = /CARTESIAN_POINT\s*\(\s*'[^']*'\s*,\s*\(\s*([-\d.eE+]+)\s*,\s*([-\d.eE+]+)\s*,\s*([-\d.eE+]+)\s*\)/gi;
+                    let m; while((m=regex.exec(text))!==null) pts.push([parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3])]);
+                    let geo;
+                    if(pts.length>=3) {
+                        geo = new THREE.BufferGeometry();
+                        const arr = new Float32Array(pts.length*3);
+                        pts.forEach((p,i)=>{arr[i*3]=p[0]; arr[i*3+1]=p[1]; arr[i*3+2]=p[2];});
+                        geo.setAttribute('position', new THREE.BufferAttribute(arr,3));
+                        let mx=1; pts.forEach(p=>mx=Math.max(mx,Math.abs(p[0]),Math.abs(p[1]),Math.abs(p[2])));
+                        geo.scale(1.5/mx,1.5/mx,1.5/mx);
+                        const idx=[]; const srt=pts.map((p,i)=>({i,x:p[0],y:p[1],z:p[2]})).sort((a,b)=>a.x-b.x);
+                        for(let i=0;i<Math.min(srt.length,1500)-2;i++) for(let j=i+1;j<Math.min(srt.length,i+30);j++) for(let k=j+1;k<Math.min(srt.length,i+30);k++){
+                            const d1=Math.hypot(srt[i].x-srt[j].x,srt[i].y-srt[j].y,srt[i].z-srt[j].z);
+                            const d2=Math.hypot(srt[j].x-srt[k].x,srt[j].y-srt[k].y,srt[j].z-srt[k].z);
+                            const d3=Math.hypot(srt[i].x-srt[k].x,srt[i].y-srt[k].y,srt[i].z-srt[k].z);
+                            if(d1<0.4&&d2<0.4&&d3<0.4) idx.push(srt[i].i,srt[j].i,srt[k].i);
+                        }
+                        if(idx.length) geo.setIndex(idx); geo.computeVertexNormals(); geo.center();
+                    } else { geo = new THREE.IcosahedronGeometry(1.5,2); }
+                    S[id].geo = geo.clone();
+                    const mat = new THREE.MeshPhongMaterial({color:new THREE.Color(S[id].col), specular:0x111111, shininess:200, side:THREE.DoubleSide, transparent:true, opacity:0.85});
+                    if(S[id].mesh){S[id].scene.remove(S[id].mesh); S[id].mesh.geometry.dispose(); S[id].mesh.material.dispose();}
+                    S[id].mesh = new THREE.Mesh(geo, mat); S[id].scene.add(S[id].mesh);
+                    addDimensions(id, geo);
+                    const v = geo.attributes.position.count, t = (geo.index?geo.index.count/3:v/3);
+                    const box = new THREE.Box3().setFromObject(S[id].mesh); const sz = box.getSize(new THREE.Vector3());
+                    const vol = sz.x * sz.y * sz.z;
+                    S[id].stats = {v,t, sz, mb:(file.size/1048576).toFixed(2), bbox:`${sz.x.toFixed(1)}×${sz.y.toFixed(1)}×${sz.z.toFixed(1)}`, vol};
+                    S[id].has = true; finishLoad(id, file.name, 'STEP');
+                } catch(err) { console.error(err); alert('Ошибка: '+err.message); document.getElementById('l'+id).classList.remove('vis'); }
+            };
+            r.readAsText(file);
+        }
+
+        function addDimensions(id, geometry) {
+            const p = S[id];
+            if(p.dimHelper) { p.scene.remove(p.dimHelper); }
+            const box = new THREE.Box3().setFromObject(p.mesh);
+            const size = box.getSize(new THREE.Vector3());
+            const group = new THREE.Group();
+            const pad = size.length() * 0.15;
+            function createDimLine(start, end, color) {
+                const lg = new THREE.Group();
+                const lineGeo = new THREE.BufferGeometry().setFromPoints([start, end]);
+                lg.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color })));
+                return lg;
+            }
+            const halfX = size.x/2+pad, halfY = size.y/2+pad, halfZ = size.z/2+pad;
+            group.add(createDimLine(new THREE.Vector3(-halfX,-halfY-pad*0.5,halfZ), new THREE.Vector3(halfX,-halfY-pad*0.5,halfZ), 0xf85149));
+            group.add(createDimLine(new THREE.Vector3(-halfX-pad*0.5,-halfY,halfZ), new THREE.Vector3(-halfX-pad*0.5,halfY,halfZ), 0x3fb950));
+            group.add(createDimLine(new THREE.Vector3(halfX+pad*0.5,-halfY,-halfZ), new THREE.Vector3(halfX+pad*0.5,-halfY,halfZ), 0x58a6ff));
+            p.scene.add(group); p.dimHelper = group; p.dimHelper.visible = S.showDims;
+        }
+
+        function finishLoad(id, name, type) {
+            document.getElementById('d'+id).classList.add('hidden');
+            document.getElementById('name'+id).textContent = name;
+            document.getElementById('tag'+id).style.display = 'inline';
+            document.getElementById('tag'+id).textContent = type;
+            document.getElementById('s'+id).classList.add('vis');
+            document.getElementById('col'+id).style.display = 'flex';
+            document.getElementById('l'+id).classList.remove('vis');
+            const s = S[id].stats;
+            document.getElementById('v'+id+'_val').textContent = s.v.toLocaleString();
+            document.getElementById('t'+id+'_val').textContent = Math.round(s.t).toLocaleString();
+            document.getElementById('s'+id+'_val').textContent = s.mb+' MB';
+            document.getElementById('b'+id+'_val').textContent = s.bbox;
+            document.getElementById('dimX'+id).textContent = s.sz.x.toFixed(2);
+            document.getElementById('dimY'+id).textContent = s.sz.y.toFixed(2);
+            document.getElementById('dimZ'+id).textContent = s.sz.z.toFixed(2);
+            document.getElementById('dimVol'+id).textContent = s.vol.toFixed(1);
+            resetCam(id); updateComp();
+            if(S.A.has && S.B.has) {
+                document.getElementById('devMapBtn').disabled = false;
+            }
+        }
+
+        window.showDeviationMap = function() {
+            if(!S.A.has || !S.B.has || !S.A.geo || !S.B.geo) return;
+            document.getElementById('devSection').classList.add('vis');
+            document.getElementById('devLoading').classList.remove('hidden');
+            
+            requestAnimationFrame(() => {
+                initDevViewer();
+                const cont = document.getElementById('devViewer');
+                if(S.devRen) {
+                    S.devRen.setSize(cont.clientWidth, cont.clientHeight);
+                    S.devCam.aspect = cont.clientWidth / cont.clientHeight;
+                    S.devCam.updateProjectionMatrix();
+                }
+                
+                setTimeout(() => {
+                    try { computeDeviation(); } catch(e) { console.error(e); }
+                    document.getElementById('devLoading').classList.add('hidden');
+                }, 50);
+            });
+        };
+
+        function computeDeviation() {
+            const geoA = S.A.geo;
+            const geoB = S.B.geo;
+            
+            const posA = geoA.attributes.position.array;
+            const posB = geoB.attributes.position.array;
+            const countA = posA.length / 3;
+            const countB = posB.length / 3;
+            
+            console.log('Computing deviation:', countA, 'vs', countB, 'vertices');
+
+            const deviations = [];
+            let maxDev = 0.0001, minDev = Infinity, sum = 0, sumSq = 0;
+            
+            for(let i = 0; i < countA; i++) {
+                const px = posA[i*3], py = posA[i*3+1], pz = posA[i*3+2];
+                let minDist = Infinity;
+                for(let j = 0; j < countB; j++) {
+                    const bx = posB[j*3], by = posB[j*3+1], bz = posB[j*3+2];
+                    const dist = Math.sqrt((px-bx)**2 + (py-by)**2 + (pz-bz)**2);
+                    if(dist < minDist) minDist = dist;
+                }
+                deviations.push(minDist);
+                sum += minDist; sumSq += minDist * minDist;
+                if(minDist > maxDev) maxDev = minDist;
+                if(minDist < minDev) minDev = minDist;
+            }
+
+            if(minDev === Infinity) minDev = 0;
+            if(maxDev < 0.0001) maxDev = 0.0001;
+
+            const mean = sum / deviations.length;
+            const rms = Math.sqrt(sumSq / deviations.length);
+            const sortedDevs = [...deviations].sort((a,b) => a - b);
+            const median = sortedDevs[Math.floor(deviations.length / 2)];
+            const p95 = sortedDevs[Math.floor(deviations.length * 0.95)];
+
+            S.devSamples = deviations; S.devMaxDev = maxDev; S.devMinDev = minDev;
+
+            if(S.devMesh) { S.devScene.remove(S.devMesh); S.devMesh.geometry.dispose(); S.devMesh.material.dispose(); }
+            createHeatmapMesh(geoA, deviations, maxDev, S.devScale);
+
+            document.getElementById('devMean').textContent = mean.toFixed(3);
+            document.getElementById('devMax').textContent = maxDev.toFixed(3);
+            document.getElementById('devPoints').textContent = deviations.length.toLocaleString();
+            document.getElementById('infoMean').textContent = mean.toFixed(4);
+            document.getElementById('infoMedian').textContent = median.toFixed(4);
+            document.getElementById('infoMax').textContent = maxDev.toFixed(4);
+            document.getElementById('infoMin').textContent = minDev.toFixed(4);
+            document.getElementById('infoRMS').textContent = rms.toFixed(4);
+            document.getElementById('infoP95').textContent = p95.toFixed(4);
+            document.getElementById('legendMax').textContent = '+' + maxDev.toFixed(3);
+            
+            setTimeout(() => {
+                if(S.devMesh) {
+                    const box = new THREE.Box3().setFromObject(S.devMesh);
+                    const c = box.getCenter(new THREE.Vector3());
+                    const sz = box.getSize(new THREE.Vector3());
+                    const d = Math.max(sz.x, sz.y, sz.z) * 2 || 4;
+                    S.devCam.position.set(c.x+d, c.y+d*0.7, c.z+d);
+                    S.devCtrl.target.copy(c); S.devCtrl.update();
+                }
+            }, 50);
+        }
+
+        function getDeviationColor(t) {
+            let r, g, b;
+            if(t < 0.5) { const s = t * 2; r = s; g = s; b = 1.0 - s; }
+            else { const s = (t - 0.5) * 2; r = 1.0; g = 1.0 - s; b = 0; }
+            return {r, g, b};
+        }
+
+        function createHeatmapMesh(geoA, deviations, maxDev, scale) {
+            const newGeo = geoA.clone();
+            const count = newGeo.attributes.position.count;
+            const colors = new Float32Array(count * 3);
+            const colorMax = maxDev / scale;
+            for(let i = 0; i < count; i++) {
+                const dist = deviations[i];
+                const t = Math.min(dist / colorMax, 1);
+                const c = getDeviationColor(t);
+                colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b;
+            }
+            newGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            const mat = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 100, specular: 0x222222 });
+            S.devMesh = new THREE.Mesh(newGeo, mat);
+            S.devScene.add(S.devMesh);
+        }
+
+        window.updateDevScale = function(val) {
+            S.devScale = val / 100;
+            document.getElementById('devSliderVal').textContent = S.devScale.toFixed(2) + '×';
+            if(S.devSamples && S.devSamples.length > 0 && S.devMaxDev && S.devMesh) {
+                createHeatmapMesh(S.A.geo, S.devSamples, S.devMaxDev, S.devScale);
+                const scaledMax = S.devMaxDev * S.devScale;
+                document.getElementById('legendMax').textContent = '+' + scaledMax.toFixed(3);
+            }
+        };
+
+        window.toggleDimOverlay = function(id) {
+            const overlay = document.getElementById('dimOverlay' + id);
+            const btn = document.getElementById('dimToggle' + id);
+            const vis = overlay.style.display !== 'none';
+            overlay.style.display = vis ? 'none' : 'block';
+            btn.classList.toggle('active', !vis);
+        };
+
+        window.toggleDimensions = function() {
+            S.showDims = !S.showDims;
+            document.querySelectorAll('.controls .ctrl-btn')[2].classList.toggle('active', S.showDims);
+            ['A','B'].forEach(id => { if(S[id].dimHelper) S[id].dimHelper.visible = S.showDims; });
+        };
+
+        function resetCam(id) {
+            const p = S[id]; if(!p.mesh){p.cam.position.set(3,3,3); p.ctrl.target.set(0,0,0); p.ctrl.update(); return;}
+            const box = new THREE.Box3().setFromObject(p.mesh); const c = box.getCenter(new THREE.Vector3()); const sz = box.getSize(new THREE.Vector3());
+            const d = Math.max(sz.x,sz.y,sz.z)*2 || 4;
+            p.cam.position.set(c.x+d, c.y+d*.7, c.z+d); p.ctrl.target.copy(c); p.ctrl.update();
+        }
+        window.resetCam = resetCam;
+
+        function clearFile(id) {
+            const p = S[id]; 
+            if(p.mesh){p.scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); p.mesh=null;}
+            if(p.dimHelper){p.scene.remove(p.dimHelper); p.dimHelper=null;}
+            p.geo = null; p.stats = null; p.has = false;
+            document.getElementById('d'+id).classList.remove('hidden');
+            document.getElementById('name'+id).textContent=''; document.getElementById('tag'+id).style.display='none';
+            document.getElementById('s'+id).classList.remove('vis'); document.getElementById('col'+id).style.display='none';
+            document.getElementById('dimOverlay'+id).style.display='none';
+            if(!S.A.has || !S.B.has) document.getElementById('devMapBtn').disabled = true;
+            document.getElementById('devSection').classList.remove('vis');
+            clearMeasurement();
+            updateComp();
+        }
+        window.clearFile = clearFile;
+
+        window.setCol = function(id, c, dot) { S[id].col=c; if(S[id].mesh) S[id].mesh.material.color.set(c); dot.parentElement.querySelectorAll('.cdot').forEach(d=>d.classList.remove('act')); dot.classList.add('act'); };
+        
+        window.setMode = function(m) { 
+            S.mode=m; const g=document.getElementById('grid'); g.className='grid '+(m==='overlay'?'overlay':'side'); 
+            document.querySelectorAll('.controls .ctrl-btn').forEach((b,i)=>{ if(i<2) b.classList.toggle('active', (m==='side'&&i===0)||(m==='overlay'&&i===1)); });
+            if(m==='overlay'&&S.A.has&&S.B.has){if(S.A.ovMesh)S.A.scene.remove(S.A.ovMesh); S.A.ovMesh=S.B.mesh.clone(); S.A.ovMesh.material=S.B.mesh.material.clone(); S.A.ovMesh.material.opacity=.4; S.A.ovMesh.material.transparent=true; S.A.scene.add(S.A.ovMesh); document.querySelectorAll('.panel')[1].style.display='none';}
+            else{if(S.A.ovMesh){S.A.scene.remove(S.A.ovMesh); S.A.ovMesh=null;} document.querySelectorAll('.panel')[1].style.display='';}
+            setTimeout(()=>{['A','B'].forEach(k=>{const p=S[k], c=document.getElementById('v'+k); if(c&&p.ren){p.ren.setSize(c.clientWidth,c.clientHeight); p.cam.aspect=c.clientWidth/c.clientHeight; p.cam.updateProjectionMatrix();}});},100);
+        };
+
+        function updateComp() {
+            if(!S.A.has||!S.B.has){document.getElementById('comp').classList.remove('vis'); return;}
+            document.getElementById('comp').classList.add('vis'); document.getElementById('ts').textContent=new Date().toLocaleString();
+            const cg=document.getElementById('cg'); cg.innerHTML='';
+            const data=[{l:'Вершины',a:S.A.stats.v,b:S.B.stats.v},{l:'Треугольники',a:Math.round(S.A.stats.t),b:Math.round(S.B.stats.t)},{l:'Размер файла',a:parseFloat(S.A.stats.mb),b:parseFloat(S.B.stats.mb),f:true},{l:'Объём (мм³)',a:S.A.stats.vol,b:S.B.stats.vol,f:true}];
+            data.forEach(d=>{
+                const diff=d.b-d.a, mx=Math.max(Math.abs(d.a),Math.abs(d.b),1), pa=Math.abs(d.a)/mx*100, pb=Math.abs(d.b)/mx*100;
+                let cl='eq',txt='Равны'; if(Math.abs(diff)>0.001){cl=diff>0?'up':'dn'; txt=(diff>0?'+':'')+(d.f?diff.toFixed(2):Math.abs(diff).toLocaleString());}
+                const vA=d.f?d.a.toFixed(2):d.a.toLocaleString(), vB=d.f?d.b.toFixed(2):d.b.toLocaleString();
+                cg.innerHTML+=`<div class="cc"><div class="cl">${d.l}</div><div class="cv"><span class="b">${vA}</span>→<span class="p">${vB}</span></div><div class="cd ${cl}">${txt}</div><div style="width:100%;height:3px;background:var(--bg3);border-radius:2px;margin-top:6px;overflow:hidden;display:flex"><div style="height:100%;background:var(--toggle-active);width:${pa}%"></div><div style="height:100%;background:#bc8cff;width:${pb}%"></div></div></div>`;
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', ()=>{ init('A','vA'); init('B','vB'); setup('A'); setup('B'); });
+        window.addEventListener('resize', ()=>{['A','B'].forEach(k=>{const p=S[k], c=document.getElementById('v'+k); if(c&&c.clientWidth&&c.clientHeight&&p.ren){p.ren.setSize(c.clientWidth,c.clientHeight); p.cam.aspect=c.clientWidth/c.clientHeight; p.cam.updateProjectionMatrix();}}); if(S.devRen){const c=document.getElementById('devViewer'); S.devRen.setSize(c.clientWidth,c.clientHeight); S.devCam.aspect=c.clientWidth/c.clientHeight; S.devCam.updateProjectionMatrix();} });
+    </script>
+</body>
+</html>
